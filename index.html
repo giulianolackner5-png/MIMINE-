@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pour Mimine</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #140910;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff5f8;
+      user-select: none;
+    }
+
+    #game-wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Barre supérieure discrète */
+    #hud {
+      position: fixed;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .pill {
+      background: rgba(25, 10, 20, 0.72);
+      border: 1px solid rgba(255, 140, 175, 0.28);
+      backdrop-filter: blur(8px);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.btn {
+      background: rgba(45, 15, 32, 0.85);
+      color: #fff5f8;
+      border: 1px solid rgba(255, 155, 185, 0.38);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+    }
+
+    button.btn:hover {
+      background: rgba(85, 22, 54, 0.92);
+      border-color: rgba(255, 185, 208, 0.75);
+      transform: translateY(-1px);
+    }
+
+    button.btn:active {
+      transform: translateY(0);
+    }
+
+    button.btn.primary {
+      background: linear-gradient(135deg, #ff3b77, #c81d5c);
+      border-color: rgba(255, 200, 218, 0.65);
+    }
+
+    button.btn.primary:hover {
+      background: linear-gradient(135deg, #ff5288, #dc2568);
+    }
+
+    /* Encadré explicatif modal */
+    #guide-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(10, 4, 9, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #guide-overlay.open {
+      display: flex;
+    }
+
+    #guide-box {
+      width: min(640px, 94vw);
+      max-height: 88vh;
+      overflow-y: auto;
+      background: linear-gradient(160deg, rgba(36, 13, 27, 0.96), rgba(20, 8, 16, 0.98));
+      border: 1px solid rgba(255, 145, 180, 0.38);
+      border-radius: 22px;
+      padding: 24px 26px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+
+    #guide-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(255, 145, 180, 0.18);
+      padding-bottom: 12px;
+    }
+
+    #guide-header h2 {
+      font-size: 20px;
+      color: #ff9ebb;
+    }
+
+    #guide-box p, #guide-box li {
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: #f8e4ec;
+    }
+
+    #guide-box h3 {
+      margin-top: 16px;
+      margin-bottom: 8px;
+      font-size: 15.5px;
+      color: #ff85ad;
+    }
+
+    #guide-box ul {
+      padding-left: 20px;
+    }
+
+    #guide-box li {
+      margin-bottom: 6px;
+    }
+
+    code.file-tag {
+      background: rgba(255, 120, 165, 0.15);
+      border: 1px solid rgba(255, 155, 188, 0.3);
+      color: #ffc2d6;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+
+    /* Bannière d'état / victoire */
+    #banner {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(12, 4, 10, 0.68);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #banner.show {
+      display: flex;
+    }
+
+    #banner-card {
+      width: min(480px, 92vw);
+      text-align: center;
+      background: linear-gradient(160deg, rgba(45, 14, 33, 0.96), rgba(22, 8, 18, 0.98));
+      border: 1px solid rgba(255, 150, 185, 0.45);
+      border-radius: 24px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+    }
+
+    #banner-card h2 {
+      font-size: 24px;
+      color: #ff9ec0;
+      margin-bottom: 10px;
+    }
+
+    #banner-card p {
+      font-size: 15px;
+      line-height: 1.5;
+      color: #fce8f0;
+      margin-bottom: 20px;
+    }
+
+    .banner-actions {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Contrôles tactiles optionnels sur petits écrans */
+    #touch-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      z-index: 20;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+    }
+
+    @media (hover: none) and (pointer: coarse) {
+      #touch-controls {
+        display: flex;
+      }
+    }
+
+    .touch-pad {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(35, 12, 26, 0.78);
+      border: 1px solid rgba(255, 155, 188, 0.4);
+      color: #fff5f8;
+      font-size: 20px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrap">
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div class="hud-group">
+        <div class="pill" id="hud-level">Niveau 1 / 3</div>
+        <div class="pill" id="hud-heart">Cœur : À trouver</div>
+        <div class="pill" id="hud-mimine">Mimine : Cœur brisé</div>
+      </div>
+      <div class="hud-group">
+        <button class="btn primary" id="btn-guide">Explications</button>
+        <button class="btn" id="btn-restart">Recommencer</button>
+        <button class="btn" id="btn-fullscreen">Plein écran</button>
+      </div>
+    </div>
+
+    <div id="touch-controls">
+      <div class="touch-pad">
+        <button class="touch-btn" id="t-left">◀</button>
+        <button class="touch-btn" id="t-right">▶</button>
+      </div>
+      <div class="touch-pad">
+        <button class="touch-btn" id="t-jump">▲</button>
+      </div>
+    </div>
+
+    <div id="banner">
+      <div id="banner-card">
+        <h2 id="banner-title">Cœur réparé !</h2>
+        <p id="banner-text">Tu as apporté le cœur à Mimine et son cœur n'est plus brisé.</p>
+        <div class="banner-actions">
+          <button class="btn primary" id="banner-next">Niveau suivant</button>
+          <button class="btn" id="banner-replay">Rejouer</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="guide-overlay" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+      <div id="guide-box">
+        <div id="guide-header">
+          <h2 id="guide-title">Encadré explicatif du jeu</h2>
+          <button class="btn" id="btn-close-guide">Fermer</button>
+        </div>
+
+        <p>
+          <strong>But du jeu :</strong> Parcours les plateformes, trouve le <strong>cœur rouge plein</strong>
+          et rejoins <strong>Mimine</strong> pour lui offrir afin que son cœur ne soit plus brisé.
+        </p>
+
+        <h3>Dossier & noms de fichiers attendus</h3>
+        <p>
+          Crée un dossier nommé <code class="file-tag">texture</code> à côté de
+          <code class="file-tag">index.html</code> et place tes images dedans avec ces noms exacts :
+        </p>
+        <ul>
+          <li><code class="file-tag">texture/joueur.png</code> : le personnage que tu contrôles</li>
+          <li><code class="file-tag">texture/mimine.png</code> : Mimine qui attend à la fin du niveau</li>
+          <li><code class="file-tag">texture/coeur.png</code> : le cœur rouge plein à ramasser puis à donner à Mimine</li>
+          <li><code class="file-tag">texture/coeur_brise.png</code> : le cœur brisé affiché au-dessus de Mimine tant qu'il n'est pas réparé</li>
+        </ul>
+        <p style="margin-top:8px; font-size:13.5px; opacity:0.85;">
+          Si une image n'est pas encore placée dans <code class="file-tag">texture/</code>, un dessin de remplacement s'affiche automatiquement pour que le jeu reste jouable immédiatement.
+        </p>
+
+        <h3>Commandes</h3>
+        <ul>
+          <li><strong>Déplacer :</strong> Flèches <kbd>◀</kbd> <kbd>▶</kbd> ou touches <kbd>Q</kbd> / <kbd>D</kbd> (ou <kbd>A</kbd> / <kbd>D</kbd>)</li>
+          <li><strong>Sauter :</strong> <kbd>Espace</kbd>, Flèche <kbd>▲</kbd> ou <kbd>W</kbd> / <kbd>Z</kbd></li>
+          <li><strong>Recommencer le niveau :</strong> touche <kbd>R</kbd> ou bouton <em>Recommencer</em></li>
+          <li><strong>Plein écran :</strong> bouton <em>Plein écran</em> en haut à droite</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const hudLevel = document.getElementById("hud-level");
+    const hudHeart = document.getElementById("hud-heart");
+    const hudMimine = document.getElementById("hud-mimine");
+
+    const btnGuide = document.getElementById("btn-guide");
+    const btnCloseGuide = document.getElementById("btn-close-guide");
+    const guideOverlay = document.getElementById("guide-overlay");
+    const btnRestart = document.getElementById("btn-restart");
+    const btnFullscreen = document.getElementById("btn-fullscreen");
+
+    const banner = document.getElementById("banner");
+    const bannerTitle = document.getElementById("banner-title");
+    const bannerText = document.getElementById("banner-text");
+    const bannerNext = document.getElementById("banner-next");
+    const bannerReplay = document.getElementById("banner-replay");
+
+    // Chargement des textures depuis ./texture/
+    function loadTexture(src) {
+      const img = new Image();
+      img.loaded = false;
+      img.failed = false;
+      img.onload = () => { img.loaded = true; };
+      img.onerror = () => { img.failed = true; };
+      img.src = src;
+      return img;
+    }
+
+    const textures = {
+      joueur: loadTexture("./texture/joueur.png"),
+      mimine: loadTexture("./texture/mimine.png"),
+      coeur: loadTexture("./texture/coeur.png"),
+      coeurBrise: loadTexture("./texture/coeur_brise.png")
+    };
+
+    // Monde de référence virtuel adapté dynamiquement au plein écran
+    const WORLD_W = 1600;
+    const WORLD_H = 900;
+
+    // Niveaux exprimés en coordonnées du monde virtuel (1600 x 900)
+    const LEVELS = [
+      {
+        name: "Niveau 1 / 3",
+        spawn: { x: 130, y: 690 },
+        heart: { x: 820, y: 420 },
+        mimine: { x: 1410, y: 690 },
+        platforms: [
+          { x: 0, y: 780, w: 1600, h: 120 },
+          { x: 340, y: 650, w: 240, h: 24 },
+          { x: 690, y: 520, w: 260, h: 24 },
+          { x: 1060, y: 620, w: 220, h: 24 }
+        ]
+      },
+      {
+        name: "Niveau 2 / 3",
+        spawn: { x: 110, y: 700 },
+        heart: { x: 1420, y: 310 },
+        mimine: { x: 1420, y: 700 },
+        platforms: [
+          { x: 0, y: 790, w: 620, h: 110 },
+          { x: 960, y: 790, w: 640, h: 110 },
+          { x: 360, y: 640, w: 210, h: 22 },
+          { x: 680, y: 530, w: 220, h: 22 },
+          { x: 1020, y: 430, w: 200, h: 22 },
+          { x: 1310, y: 390, w: 220, h: 22 }
+        ]
+      },
+      {
+        name: "Niveau 3 / 3",
+        spawn: { x: 110, y: 690 },
+        heart: { x: 790, y: 240 },
+        mimine: { x: 1450, y: 450 },
+        platforms: [
+          { x: 0, y: 780, w: 420, h: 120 },
+          { x: 520, y: 660, w: 190, h: 22 },
+          { x: 300, y: 510, w: 190, h: 22 },
+          { x: 660, y: 340, w: 260, h: 22 },
+          { x: 1030, y: 500, w: 210, h: 22 },
+          { x: 1330, y: 540, w: 230, h: 26 }
+        ]
+      }
+    ];
+
+    let currentLevelIdx = 0;
+    let hasHeart = false;
+    let mimineRepaired = false;
+    let particles = [];
+    let time = 0;
+
+    const player = {
+      x: 130,
+      y: 690,
+      w: 56,
+      h: 76,
+      vx: 0,
+      vy: 0,
+      speed: 440,
+      jumpPower: -740,
+      gravity: 1750,
+      onGround: false,
+      facing: 1
+    };
+
+    const mimine = {
+      x: 1410,
+      y: 690,
+      w: 60,
+      h: 80
+    };
+
+    const heartPickup = {
+      x: 820,
+      y: 420,
+      size: 46,
+      collected: false
+    };
+
+    const keys = {
+      left: false,
+      right: false,
+      jump: false
+    };
+
+    function resizeCanvas() {
+      const dpr = window.devicePixelRatio || 1;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    function spawnParticles(x, y, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const speed = 70 + Math.random() * 220;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          life: 0.7 + Math.random() * 0.5,
+          maxLife: 1.2,
+          size: 4 + Math.random() * 5,
+          color
+        });
+      }
+    }
+
+    function updateHud() {
+      const lvl = LEVELS[currentLevelIdx];
+      hudLevel.textContent = lvl.name;
+      hudHeart.textContent = hasHeart ? "Cœur : Ramassé (apporte-le à Mimine)" : "Cœur : À trouver";
+      hudMimine.textContent = mimineRepaired ? "Mimine : Cœur réparé" : "Mimine : Cœur brisé";
+    }
+
+    function loadLevel(index) {
+      currentLevelIdx = (index + LEVELS.length) % LEVELS.length;
+      const lvl = LEVELS[currentLevelIdx];
+
+      hasHeart = false;
+      mimineRepaired = false;
+      particles = [];
+
+      player.x = lvl.spawn.x;
+      player.y = lvl.spawn.y;
+      player.vx = 0;
+      player.vy = 0;
+      player.onGround = false;
+
+      mimine.x = lvl.mimine.x;
+      mimine.y = lvl.mimine.y;
+
+      heartPickup.x = lvl.heart.x;
+      heartPickup.y = lvl.heart.y;
+      heartPickup.collected = false;
+
+      banner.classList.remove("show");
+      updateHud();
+    }
+
+    function triggerJump() {
+      if (guideOverlay.classList.contains("open") || banner.classList.contains("show")) return;
+      if (player.onGround) {
+        player.vy = player.jumpPower;
+        player.onGround = false;
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyQ" || e.code === "KeyA") {
+        keys.left = true;
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keys.right = true;
+      }
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "KeyZ") {
+        if (!e.repeat) triggerJump();
+        keys.jump = true;
+      }
+      if (e.code === "KeyR") {
+        loadLevel(currentLevelIdx);
+      }
+      if (e.code === "Escape" && guideOverlay.classList.contains("open")) {
+        guideOverlay.classList.remove("open");
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowLeft" || e.code === "KeyQ" || e.code === "KeyA") {
+        keys.left = false;
+      }
+      if (e.code === "ArrowRight" || e.code === "KeyD") {
+        keys.right = false;
+      }
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "KeyZ") {
+        keys.jump = false;
+      }
+    });
+
+    // Contrôles tactiles
+    function bindHold(el, prop) {
+      el.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        keys[prop] = true;
+      });
+      el.addEventListener("pointerup", () => { keys[prop] = false; });
+      el.addEventListener("pointerleave", () => { keys[prop] = false; });
+      el.addEventListener("pointercancel", () => { keys[prop] = false; });
+    }
+    bindHold(document.getElementById("t-left"), "left");
+    bindHold(document.getElementById("t-right"), "right");
+    document.getElementById("t-jump").addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      triggerJump();
+    });
+
+    // Boutons HUD et modales
+    btnGuide.addEventListener("click", () => {
+      guideOverlay.classList.add("open");
+    });
+    btnCloseGuide.addEventListener("click", () => {
+      guideOverlay.classList.remove("open");
+    });
+    guideOverlay.addEventListener("click", (e) => {
+      if (e.target === guideOverlay) guideOverlay.classList.remove("open");
+    });
+
+    btnRestart.addEventListener("click", () => {
+      loadLevel(currentLevelIdx);
+    });
+
+    btnFullscreen.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+    });
+
+    bannerNext.addEventListener("click", () => {
+      loadLevel(currentLevelIdx + 1);
+    });
+    bannerReplay.addEventListener("click", () => {
+      loadLevel(currentLevelIdx);
+    });
+
+    function rectsOverlap(a, b) {
+      return (
+        a.x < b.x + b.w &&
+        a.x + a.w > b.x &&
+        a.y < b.y + b.h &&
+        a.y + a.h > b.y
+      );
+    }
+
+    function update(dt) {
+      time += dt;
+
+      // Mise à jour des particules même pendant la bannière
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 320 * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (guideOverlay.classList.contains("open") || banner.classList.contains("show")) {
+        return;
+      }
+
+      const lvl = LEVELS[currentLevelIdx];
+
+      // Mouvement horizontal
+      let moveDir = 0;
+      if (keys.left) moveDir -= 1;
+      if (keys.right) moveDir += 1;
+
+      if (moveDir !== 0) {
+        player.vx = moveDir * player.speed;
+        player.facing = moveDir;
+      } else {
+        player.vx *= Math.pow(0.001, dt);
+        if (Math.abs(player.vx) < 4) player.vx = 0;
+      }
+
+      player.x += player.vx * dt;
+      if (player.x < 0) player.x = 0;
+      if (player.x + player.w > WORLD_W) player.x = WORLD_W - player.w;
+
+      // Gravité et collisions verticales avec plateformes
+      const prevBottom = player.y + player.h;
+      player.vy += player.gravity * dt;
+      player.y += player.vy * dt;
+      player.onGround = false;
+
+      for (const plat of lvl.platforms) {
+        if (
+          player.vx >= 0 ||
+          player.vx <= 0
+        ) {
+          const withinX = player.x + player.w > plat.x + 4 && player.x < plat.x + plat.w - 4;
+          const nextBottom = player.y + player.h;
+          if (withinX && player.vy >= 0 && prevBottom <= plat.y + 18 && nextBottom >= plat.y) {
+            player.y = plat.y - player.h;
+            player.vy = 0;
+            player.onGround = true;
+          }
+        }
+      }
+
+      // Chute hors de l'écran -> retour au point de départ du niveau
+      if (player.y > WORLD_H + 80) {
+        player.x = lvl.spawn.x;
+        player.y = lvl.spawn.y;
+        player.vx = 0;
+        player.vy = 0;
+      }
+
+      // Ramasser le cœur plein
+      if (!heartPickup.collected) {
+        const hb = {
+          x: heartPickup.x - heartPickup.size * 0.5,
+          y: heartPickup.y - heartPickup.size * 0.5 + Math.sin(time * 4) * 6,
+          w: heartPickup.size,
+          h: heartPickup.size
+        };
+        if (rectsOverlap(player, hb)) {
+          heartPickup.collected = true;
+          hasHeart = true;
+          updateHud();
+          spawnParticles(heartPickup.x, heartPickup.y, "#ff477e", 22);
+        }
+      }
+
+      // Donner le cœur à Mimine pour réparer son cœur brisé
+      if (hasHeart && !mimineRepaired) {
+        const mimineBox = {
+          x: mimine.x - 16,
+          y: mimine.y - 16,
+          w: mimine.w + 32,
+          h: mimine.h + 16
+        };
+        if (rectsOverlap(player, mimineBox)) {
+          mimineRepaired = true;
+          updateHud();
+          spawnParticles(mimine.x + mimine.w * 0.5, mimine.y - 28, "#ff6b9d", 36);
+
+          const isLast = currentLevelIdx === LEVELS.length - 1;
+          bannerTitle.textContent = isLast
+            ? "Le cœur de Mimine est réparé !"
+            : "Cœur offert à Mimine !";
+          bannerText.textContent = isLast
+            ? "Tu as retrouvé le cœur et guéri le cœur brisé de Mimine sur tous les niveaux."
+            : "Mimine n'a plus le cœur brisé. Prêt pour le prochain niveau ?";
+          bannerNext.textContent = isLast ? "Recommencer tout" : "Niveau suivant";
+          bannerNext.onclick = () => {
+            if (isLast) loadLevel(0);
+            else loadLevel(currentLevelIdx + 1);
+          };
+          banner.classList.add("show");
+        }
+      }
+    }
+
+    // Dessins de secours si les PNG ne sont pas encore placés dans ./texture/
+    function drawFallbackHeart(cx, cy, size, broken) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      const s = size / 32;
+      ctx.scale(s, s);
+
+      ctx.fillStyle = broken ? "#9e2a4b" : "#ff2e63";
+      ctx.beginPath();
+      ctx.moveTo(0, 10);
+      ctx.bezierCurveTo(-16, -4, -16, -18, 0, -8);
+      ctx.bezierCurveTo(16, -18, 16, -4, 0, 10);
+      ctx.closePath();
+      ctx.fill();
+
+      if (broken) {
+        ctx.strokeStyle = "#140910";
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -9);
+        ctx.lineTo(-3, -2);
+        ctx.lineTo(3, 3);
+        ctx.lineTo(-1, 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawFallbackCharacter(x, y, w, h, isMimine) {
+      ctx.save();
+      ctx.translate(x + w * 0.5, y);
+
+      // Tête
+      ctx.fillStyle = isMimine ? "#ffd6e5" : "#ffe5d4";
+      ctx.beginPath();
+      ctx.arc(0, 18, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Corps
+      ctx.fillStyle = isMimine ? "#ff5c8a" : "#4ea8de";
+      ctx.beginPath();
+      ctx.roundRect(-12, 34, 24, 26, 8);
+      ctx.fill();
+
+      // Jambes
+      ctx.strokeStyle = "#fff5f8";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-6, 60);
+      ctx.lineTo(-8, h);
+      ctx.moveTo(6, 60);
+      ctx.lineTo(8, h);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawSpriteOrFallback(tex, x, y, w, h, fallbackFn) {
+      if (tex && tex.loaded && !tex.failed) {
+        ctx.drawImage(tex, x, y, w, h);
+      } else {
+        fallbackFn(x, y, w, h);
+      }
+    }
+
+    function render() {
+      const viewW = window.innerWidth;
+      const viewH = window.innerHeight;
+
+      ctx.clearRect(0, 0, viewW, viewH);
+
+      // Fond dégradé plein écran
+      const bg = ctx.createLinearGradient(0, 0, 0, viewH);
+      bg.addColorStop(0, "#1c0b18");
+      bg.addColorStop(0.55, "#2d1124");
+      bg.addColorStop(1, "#140710");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, viewW, viewH);
+
+      // Mise à l'échelle uniforme pour couvrir tout l'écran confortablement
+      const scale = Math.min(viewW / WORLD_W, viewH / WORLD_H);
+      const offsetX = (viewW - WORLD_W * scale) * 0.5;
+      const offsetY = (viewH - WORLD_H * scale) * 0.5;
+
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      // Petites étoiles / lueurs douces d'arrière-plan
+      for (let i = 0; i < 26; i++) {
+        const sx = ((i * 197 + 60) % WORLD_W);
+        const sy = ((i * 113 + 45) % (WORLD_H - 180));
+        const alpha = 0.2 + 0.25 * Math.sin(time * 2 + i);
+        ctx.fillStyle = `rgba(255, 180, 208, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Plateformes
+      const lvl = LEVELS[currentLevelIdx];
+      for (const plat of lvl.platforms) {
+        ctx.fillStyle = "#481c36";
+        ctx.beginPath();
+        ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+        ctx.fill();
+
+        ctx.fillStyle = "#ff7aa8";
+        ctx.fillRect(plat.x + 4, plat.y, plat.w - 8, 5);
+      }
+
+      // Cœur rouge plein à ramasser
+      if (!heartPickup.collected) {
+        const bobY = heartPickup.y + Math.sin(time * 4) * 6;
+        if (textures.coeur.loaded && !textures.coeur.failed) {
+          ctx.drawImage(
+            textures.coeur,
+            heartPickup.x - heartPickup.size * 0.5,
+            bobY - heartPickup.size * 0.5,
+            heartPickup.size,
+            heartPickup.size
+          );
+        } else {
+          drawFallbackHeart(heartPickup.x, bobY, heartPickup.size, false);
+        }
+      }
+
+      // Mimine
+      drawSpriteOrFallback(
+        textures.mimine,
+        mimine.x,
+        mimine.y,
+        mimine.w,
+        mimine.h,
+        (x, y, w, h) => drawFallbackCharacter(x, y, w, h, true)
+      );
+
+      // État du cœur de Mimine au-dessus d'elle (brisé tant que non réparé, plein une fois réparé)
+      const statusHeartX = mimine.x + mimine.w * 0.5;
+      const statusHeartY = mimine.y - 26 + Math.sin(time * 3.5) * 4;
+      const statusSize = 36;
+
+      if (!mimineRepaired) {
+        if (textures.coeurBrise.loaded && !textures.coeurBrise.failed) {
+          ctx.drawImage(
+            textures.coeurBrise,
+            statusHeartX - statusSize * 0.5,
+            statusHeartY - statusSize * 0.5,
+            statusSize,
+            statusSize
+          );
+        } else {
+          drawFallbackHeart(statusHeartX, statusHeartY, statusSize, true);
+        }
+      } else {
+        if (textures.coeur.loaded && !textures.coeur.failed) {
+          ctx.drawImage(
+            textures.coeur,
+            statusHeartX - statusSize * 0.5,
+            statusHeartY - statusSize * 0.5,
+            statusSize,
+            statusSize
+          );
+        } else {
+          drawFallbackHeart(statusHeartX, statusHeartY, statusSize, false);
+        }
+      }
+
+      // Joueur
+      ctx.save();
+      if (player.facing < 0) {
+        ctx.translate(player.x + player.w, player.y);
+        ctx.scale(-1, 1);
+        drawSpriteOrFallback(
+          textures.joueur,
+          0,
+          0,
+          player.w,
+          player.h,
+          (x, y, w, h) => drawFallbackCharacter(x, y, w, h, false)
+        );
+      } else {
+        drawSpriteOrFallback(
+          textures.joueur,
+          player.x,
+          player.y,
+          player.w,
+          player.h,
+          (x, y, w, h) => drawFallbackCharacter(x, y, w, h, false)
+        );
+      }
+      ctx.restore();
+
+      // Cœur porté au-dessus du joueur une fois ramassé
+      if (hasHeart && !mimineRepaired) {
+        const carriedX = player.x + player.w * 0.5;
+        const carriedY = player.y - 20;
+        if (textures.coeur.loaded && !textures.coeur.failed) {
+          ctx.drawImage(textures.coeur, carriedX - 15, carriedY - 15, 30, 30);
+        } else {
+          drawFallbackHeart(carriedX, carriedY, 30, false);
+        }
+      }
+
+      // Particules
+      for (const p of particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    loadLevel(0);
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
